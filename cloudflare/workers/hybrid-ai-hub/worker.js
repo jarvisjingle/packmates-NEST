@@ -105,7 +105,7 @@ async function geminiGenerateSegment(task, env, continuationToken = null) {
   if (!validModel(model)) throw errStatus("invalid_gemini_model", 400);
   const body = normalizeGeminiRequest(task);
   if (continuationToken) body.continuationToken = continuationToken;
-  const url = `https://generativelanguage.googleapis.com/v1beta1/models/${encodeURIComponent(model)}:generateContent`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   let upstream;
   try {
     upstream = await fetch(url, {
