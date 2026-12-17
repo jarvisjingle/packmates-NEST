@@ -19,7 +19,7 @@ py -3 hybrid_bridge.py check
 py -3 hybrid_bridge.py ask "Explain how these two models can work together"
 ```
 
-The client checks the Cloudflare Hub, D1, Gemini key/queue, Ollama, and the local model before submitting work. It stays in the foreground while Qwen runs, renews its task lease, and prints progress. Close the window to stop the local Qwen worker.
+The client checks the Cloudflare Hub, D1, Gemini key/queue, Ollama, and the local model before submitting work. It stays in the foreground while Qwen runs, renews its task lease, and prints progress. Close the window to stop the local Qwen worker. The Hub's Qwen queue is account-wide, so this client can also claim any other queued Qwen task on that same Hub while it is running.
 
 If the PC runs short on memory, reduce Qwen's context size:
 
