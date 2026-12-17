@@ -20,7 +20,7 @@ DEFAULT_HUB = "https://hybrid-ai-hub.cloudlab-1212.workers.dev"
 DEFAULT_OLLAMA = "http://127.0.0.1:11434"
 DEFAULT_QWEN_MODEL = "qwen3.5:4b"
 DEFAULT_QWEN_NUM_CTX = 100_000
-MAX_HTTP_BYTES = 3_200_000
+MAX_HTTP_BYTES = 8_000_000
 MAX_SYNTHESIS_CHARS = 50_000
 
 
@@ -48,7 +48,7 @@ def request_json(
         with urllib.request.urlopen(req, timeout=timeout) as response:
             raw = response.read(MAX_HTTP_BYTES + 1)
             if len(raw) > MAX_HTTP_BYTES:
-                raise BridgeError("The service response exceeded the 3.2 MB safety limit.")
+                raise BridgeError("The service response exceeded the 8 MB safety limit.")
     except urllib.error.HTTPError as exc:
         detail = exc.read(2048).decode("utf-8", errors="replace")
         host = urllib.parse.urlsplit(url).netloc
@@ -213,6 +213,8 @@ def run_qwen_task(hub: Hub, task: dict[str, Any], model: str, num_ctx: int) -> N
         text = result_text(answer)
         if not text:
             raise BridgeError("Ollama completed without returning text.")
+        if len(text) > 200_000:
+            text = text[:200_000] + "\n[Qwen answer shortened to fit the Hub result limit.]"
         result = {
             "provider": "ollama",
             "model": model,
