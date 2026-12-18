@@ -415,7 +415,7 @@ def main() -> int:
     ask.add_argument(
         "--gemini-model",
         default=None,
-        help="Override the Hub's Gemini model for this ask, for example gemini-4-neon.",
+        help="Override the Hub's Gemini model when your AI Studio project has access and quota.",
     )
     ask.add_argument(
         "--thinking-level",
