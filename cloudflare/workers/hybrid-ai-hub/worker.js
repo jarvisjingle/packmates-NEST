@@ -1,4 +1,4 @@
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 const DEFAULT_MODEL = "gemini-4-hydrogen";
 const DEFAULT_TEMPERATURE = 1.0;
 const DEFAULT_MAX_OUTPUT_TOKENS = null;
@@ -324,7 +324,7 @@ async function consumeGemini(message, env) {
     if (saved?.meta?.changes === 1) message.ack(); else message.ack();
   } catch (e) {
     const retryable = e.retryable || (e.status >= 500 && e.status !== 501);
-    if (retryable && Number(claim.gemini_attempts || 0) < 20) {
+    if (retryable && Number(claim.gemini_attempts || 0) < MAX_GEMINI_ATTEMPTS) {
       await env.DB.prepare(`UPDATE tasks SET gemini_status='queued', gemini_lease_until=NULL, gemini_lease_token=NULL, gemini_error=?, updated_at=? WHERE id=? AND gemini_lease_token=?`)
         .bind(safeError(e), iso(), taskId, leaseToken).run();
       message.retry({ delaySeconds: 30 });
