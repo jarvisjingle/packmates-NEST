@@ -69,7 +69,7 @@ def request_json(
 class Hub:
     def __init__(self, base_url: str, token: str):
         self.base_url = base_url.rstrip("/")
-        self.headers = {"Authorization": f"Bearer {token}"}
+        self.headers = {"Authorization": f"Bearer {token}", "User-Agent": "hybrid-ai-bridge/1.0.1"}
         if not self.base_url.startswith("https://"):
             raise BridgeError("The Cloudflare Hub URL must use HTTPS.")
 
