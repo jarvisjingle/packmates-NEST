@@ -1,4 +1,4 @@
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const DEFAULT_MODEL = "gemini-4-hydrogen";
 const DEFAULT_TEMPERATURE = 1.0;
 const DEFAULT_MAX_OUTPUT_TOKENS = null;
@@ -170,7 +170,7 @@ async function handleTaskSubmission(request, env) {
   const qwenStatus = target === "gemini" ? "not_requested" : "queued";
   const metadata = {
     temperature_default: DEFAULT_TEMPERATURE,
-    context_tokens_target: 100000,
+    context_policy: "ollama-resource-default",
     max_output_tokens_target: null,
     created_by: "hybrid-ai-hub"
   };
@@ -205,7 +205,7 @@ async function fetchHandler(request, env) {
   if (!(await auth(request, env))) return response({ error: "unauthorized", request_id: requestId }, 401, { ...extra, "www-authenticate": "Bearer" });
   if (path === "/v1/status" && method === "GET") {
     let db = "connected"; try { await env.DB.prepare("SELECT 1").first(); } catch { db = "error"; }
-    return response({ service: "hybrid-ai-hub", version: VERSION, database: db, gemini_key_configured: Boolean(env.GEMINI_API_KEY), default_model: env.GEMINI_MODEL || DEFAULT_MODEL, defaults: { temperature: DEFAULT_TEMPERATURE, context_tokens_target: 100000, max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS }, queue: Boolean(env.GEMINI_QUEUE) }, 200, extra);
+    return response({ service: "hybrid-ai-hub", version: VERSION, database: db, gemini_key_configured: Boolean(env.GEMINI_API_KEY), default_model: env.GEMINI_MODEL || DEFAULT_MODEL, defaults: { temperature: DEFAULT_TEMPERATURE, context_policy: "ollama-resource-default", max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS }, queue: Boolean(env.GEMINI_QUEUE) }, 200, extra);
   }
   const direct = path.match(/^\/v1\/gemini\/([^/]+)\/generate$/);
   if (direct && method === "POST") {
