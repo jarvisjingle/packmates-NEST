@@ -1,4 +1,4 @@
-const VERSION = "1.0.1";
+const VERSION = "1.0.2";
 const DEFAULT_MODEL = "gemini-4-hydrogen";
 const DEFAULT_TEMPERATURE = 1.0;
 const DEFAULT_MAX_OUTPUT_TOKENS = null;
@@ -88,8 +88,21 @@ function normalizeGeminiRequest(task) {
   const model = task.gemini_model || DEFAULT_MODEL;
   // Gemini 4 currently ignores custom sampling values; retain the requested app default
   // in metadata but do not send a parameter the provider says has no effect.
-  if (/^gemini-4-/i.test(model)) delete body.generationConfig.temperature;
-  else if (body.generationConfig.temperature == null) body.generationConfig.temperature = DEFAULT_TEMPERATURE;
+  if (/^gemini-4-/i.test(model)) {
+    delete body.generationConfig.temperature;
+    if (!body.generationConfig.thinkingConfig ||
+        typeof body.generationConfig.thinkingConfig !== "object" ||
+        Array.isArray(body.generationConfig.thinkingConfig)) {
+      body.generationConfig.thinkingConfig = {};
+    }
+    // Gemini 4 defaults to high thinking. Use low for the fast bridge path;
+    // callers can opt into medium, high, or xhigh in gemini_request.
+    if (typeof body.generationConfig.thinkingConfig.thinkingLevel !== "string") {
+      body.generationConfig.thinkingConfig.thinkingLevel = "low";
+    }
+  } else if (body.generationConfig.temperature == null) {
+    body.generationConfig.temperature = DEFAULT_TEMPERATURE;
+  }
   return body;
 }
 function responseText(payload) {
