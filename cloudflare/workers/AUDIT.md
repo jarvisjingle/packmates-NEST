@@ -25,6 +25,6 @@ The staging candidate requires a bearer token stored as the `NEST_STAGE_ACCESS_T
 
 On 2026-12-18, `hybrid-ai-hub` v1.0.3 was deployed to 100% traffic. The D1 database, Gemini queue, Gemini model setting, and both Worker secrets were preserved. The local Python 3.14 client passed syntax and CLI-help checks; the live `ask` flow ran local `qwen3.5:4b` and Gemini 4 Hydrogen in parallel, both returned `42` in one attempt, and Gemini synthesized `42`.
 
-The Gemini 4 Neon override was tested but returned a Google API 429 stating that Neon has zero free-tier request and input-token quota for this key. Hydrogen remains the default; the client does not switch models silently.
+The Gemini 4 Neon override was tested but returned a Google API 429 stating that Neon has zero free-tier request and input-token quota for this key. Hydrogen remains the default; the client does not switch models silently. A Gemini 3.8 Flash speed check remained queued for more than five minutes and was canceled, so no speed advantage is verified.
 
 The other audit candidates are not deployed. The staging access and release gates above still apply to them.
