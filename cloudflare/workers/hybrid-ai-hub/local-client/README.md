@@ -15,8 +15,8 @@ The client keeps the Google API key in Cloudflare. It asks for the Hub's `BRIDGE
 From this folder in PowerShell:
 
 ```powershell
-py -3 hybrid_bridge.py check
-py -3 hybrid_bridge.py ask "Explain how these two models can work together"
+python hybrid_bridge.py check
+python hybrid_bridge.py ask "Explain how these two models can work together"
 ```
 
 The client checks the Cloudflare Hub, D1, Gemini key/queue, Ollama, and the local model before submitting work. It stays in the foreground while Qwen runs, renews its task lease, and prints progress. Close the window to stop the local Qwen worker. The Hub's Qwen queue is account-wide, so this client can also claim any other queued Qwen task on that same Hub while it is running.
@@ -24,7 +24,7 @@ The client checks the Cloudflare Hub, D1, Gemini key/queue, Ollama, and the loca
 If the PC runs short on memory, reduce Qwen's context size:
 
 ```powershell
-py -3 hybrid_bridge.py --num-ctx 32768 ask "Your prompt"
+python hybrid_bridge.py --num-ctx 32768 ask "Your prompt"
 ```
 
 Use `--hub`, `--ollama-model`, or the environment variables `HYBRID_AI_HUB_URL`, `OLLAMA_HOST`, `QWEN_MODEL`, and `QWEN_NUM_CTX` to override defaults. Set `HYBRID_AI_HUB_TOKEN` in your process environment only if you prefer that to the hidden prompt.
