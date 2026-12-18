@@ -29,14 +29,13 @@ python hybrid_bridge.py --num-ctx 32768 ask "Your prompt"
 
 Use `--hub`, `--ollama-model`, or the environment variables `HYBRID_AI_HUB_URL`, `OLLAMA_HOST`, `QWEN_MODEL`, and `QWEN_NUM_CTX` to override defaults. Set `HYBRID_AI_HUB_TOKEN` in your process environment only if you prefer that to the hidden prompt.
 
-Gemini 4 uses low thinking by default for shorter responses. Raise it for harder requests, or choose another model if Hydrogen is temporarily overloaded:
+Gemini 4 uses low thinking by default for shorter responses. Raise it for harder requests:
 
 ```powershell
 python hybrid_bridge.py ask --thinking-level high "Review this design"
-python hybrid_bridge.py ask --gemini-model gemini-4-neon "Review this design"
 ```
 
-There is no fixed Gemini output-token cap by default. To impose a per-call cap, use `--max-output-tokens 4096`; a low cap can truncate a long answer.
+You can override the model with `--gemini-model` if your AI Studio project has access and quota for that model. Gemini 4 Neon currently has zero free-tier quota for this project. There is no fixed Gemini output-token cap by default. To impose a per-call cap, use `--max-output-tokens 4096`; a low cap can truncate a long answer.
 
 ## What it does and does not do
 
