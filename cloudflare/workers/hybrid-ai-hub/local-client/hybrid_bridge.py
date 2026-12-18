@@ -19,7 +19,6 @@ from typing import Any
 DEFAULT_HUB = "https://hybrid-ai-hub.cloudlab-1212.workers.dev"
 DEFAULT_OLLAMA = "http://127.0.0.1:11434"
 DEFAULT_QWEN_MODEL = "qwen3.5:4b"
-DEFAULT_QWEN_NUM_CTX = 100_000
 MAX_HTTP_BYTES = 8_000_000
 MAX_SYNTHESIS_CHARS = 50_000
 
@@ -154,7 +153,7 @@ def result_text(value: Any) -> str:
     return ""
 
 
-def run_qwen_task(hub: Hub, task: dict[str, Any], model: str, num_ctx: int) -> None:
+def run_qwen_task(hub: Hub, task: dict[str, Any], model: str, num_ctx: int | None) -> None:
     task_id = task.get("id")
     lease_token = task.get("qwen_lease_token")
     prompt = task.get("prompt")
@@ -190,8 +189,10 @@ def run_qwen_task(hub: Hub, task: dict[str, Any], model: str, num_ctx: int) -> N
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
-            "options": {"num_ctx": num_ctx, "temperature": 1.0},
+            "options": {"temperature": 1.0},
         }
+        if num_ctx is not None:
+            request["options"]["num_ctx"] = num_ctx
         custom = task.get("qwen_request")
         if isinstance(custom, dict):
             messages = custom.get("messages")
@@ -250,7 +251,7 @@ def run_qwen_task(hub: Hub, task: dict[str, Any], model: str, num_ctx: int) -> N
         print(f"Could not save Qwen result: {message}", file=sys.stderr)
 
 
-def qwen_agent(hub: Hub, stop: threading.Event, model: str, num_ctx: int) -> None:
+def qwen_agent(hub: Hub, stop: threading.Event, model: str, num_ctx: int | None) -> None:
     next_heartbeat = 0.0
     while not stop.is_set():
         try:
@@ -260,7 +261,7 @@ def qwen_agent(hub: Hub, stop: threading.Event, model: str, num_ctx: int) -> Non
                     "/v1/agents/qwen/heartbeat",
                     method="POST",
                     body={
-                        "client_version": "1.0.0",
+                        "client_version": "1.0.1",
                         "capabilities": {"model": model, "ollama": True},
                     },
                 )
@@ -283,7 +284,7 @@ def submit_and_wait(
     gemini_model: str,
     timeout_minutes: int,
     qwen_model: str,
-    num_ctx: int,
+    num_ctx: int | None,
 ) -> dict[str, Any]:
     stop = threading.Event()
     worker = threading.Thread(
@@ -393,8 +394,8 @@ def main() -> int:
     parser.add_argument(
         "--num-ctx",
         type=int,
-        default=int(os.environ.get("QWEN_NUM_CTX", str(DEFAULT_QWEN_NUM_CTX))),
-        help="Ollama context size (default: 100000; lower it if your PC runs out of memory).",
+        default=(int(os.environ["QWEN_NUM_CTX"]) if os.environ.get("QWEN_NUM_CTX") else None),
+        help="Optional context override; by default Ollama selects from available VRAM and model settings.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="check Cloudflare, Gemini, Ollama, and the Qwen model")
@@ -415,7 +416,7 @@ def main() -> int:
         prompt = " ".join(args.prompt).strip()
         if not prompt:
             raise BridgeError("Please include a prompt after ask.")
-        if args.num_ctx < 1024:
+        if args.num_ctx is not None and args.num_ctx < 1024:
             raise BridgeError("--num-ctx must be at least 1024.")
         if not 1 <= args.timeout_minutes <= 240:
             raise BridgeError("--timeout-minutes must be between 1 and 240.")
