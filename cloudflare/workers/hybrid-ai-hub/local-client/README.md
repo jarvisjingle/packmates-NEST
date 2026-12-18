@@ -21,7 +21,7 @@ python hybrid_bridge.py ask "Explain how these two models can work together"
 
 The client checks the Cloudflare Hub, D1, Gemini key/queue, Ollama, and the local model before submitting work. It stays in the foreground while Qwen runs, renews its task lease, and prints progress. Close the window to stop the local Qwen worker. The Hub's Qwen queue is account-wide, so this client can also claim any other queued Qwen task on that same Hub while it is running.
 
-If the PC runs short on memory, reduce Qwen's context size:
+By default the client omits `num_ctx`, letting Ollama choose from the model and available VRAM. Ollama currently defaults to 4K below 24 GiB VRAM, 32K from 24–48 GiB, and 256K at 48 GiB or more. Larger contexts use more memory; for a task that needs a larger window, set an explicit override:
 
 ```powershell
 python hybrid_bridge.py --num-ctx 32768 ask "Your prompt"
