@@ -69,7 +69,7 @@ def request_json(
 class Hub:
     def __init__(self, base_url: str, token: str):
         self.base_url = base_url.rstrip("/")
-        self.headers = {"Authorization": f"Bearer {token}", "User-Agent": "hybrid-ai-bridge/1.0.1"}
+        self.headers = {"Authorization": f"Bearer {token}", "User-Agent": "hybrid-ai-bridge/1.0.2"}
         if not self.base_url.startswith("https://"):
             raise BridgeError("The Cloudflare Hub URL must use HTTPS.")
 
@@ -191,8 +191,6 @@ def run_qwen_task(hub: Hub, task: dict[str, Any], model: str, num_ctx: int | Non
             "stream": False,
             "options": {"temperature": 1.0},
         }
-        if num_ctx is not None:
-            request["options"]["num_ctx"] = num_ctx
         custom = task.get("qwen_request")
         if isinstance(custom, dict):
             messages = custom.get("messages")
@@ -261,7 +259,7 @@ def qwen_agent(hub: Hub, stop: threading.Event, model: str, num_ctx: int | None)
                     "/v1/agents/qwen/heartbeat",
                     method="POST",
                     body={
-                        "client_version": "1.0.1",
+                        "client_version": "1.0.2",
                         "capabilities": {"model": model, "ollama": True},
                     },
                 )
@@ -285,6 +283,8 @@ def submit_and_wait(
     timeout_minutes: int,
     qwen_model: str,
     num_ctx: int | None,
+    thinking_level: str,
+    max_output_tokens: int | None,
 ) -> dict[str, Any]:
     stop = threading.Event()
     worker = threading.Thread(
@@ -296,10 +296,18 @@ def submit_and_wait(
     worker.start()
     try:
         key = uuid.uuid4().hex
+        generation_config = {"thinkingConfig": {"thinkingLevel": thinking_level}}
+        if max_output_tokens is not None:
+            generation_config["maxOutputTokens"] = max_output_tokens
         task = request_json(
             hub.base_url + "/v1/tasks",
             method="POST",
-            body={"target": "both", "prompt": prompt, "gemini_model": gemini_model},
+            body={
+                "target": "both",
+                "prompt": prompt,
+                "gemini_model": gemini_model,
+                "gemini_request": {"generationConfig": generation_config},
+            },
             headers={**hub.headers, "Idempotency-Key": key},
             timeout=30,
         )
@@ -333,7 +341,7 @@ def submit_and_wait(
         worker.join(timeout=2)
 
 
-def synthesize(hub: Hub, gemini_model: str, prompt: str, task: dict[str, Any]) -> str:
+def synthesize(hub: Hub, gemini_model: str, prompt: str, task: dict[str, Any], thinking_level: str, max_output_tokens: int | None) -> str:
     qwen_state = task.get("qwen_status")
     gemini_state = task.get("gemini_status")
     qwen_answer = result_text(task.get("qwen_result"))
@@ -364,6 +372,9 @@ def synthesize(hub: Hub, gemini_model: str, prompt: str, task: dict[str, Any]) -
         f"LOCAL QWEN DRAFT ({qwen_state}):\n{qwen_part}\n\n"
         f"GEMINI DRAFT ({gemini_state}):\n{gemini_part}"
     )
+    generation_config = {"thinkingConfig": {"thinkingLevel": thinking_level}}
+    if max_output_tokens is not None:
+        generation_config["maxOutputTokens"] = max_output_tokens
     reply = hub.request(
         f"/v1/gemini/{urllib.parse.quote(gemini_model, safe='')}/generate",
         method="POST",
@@ -371,7 +382,7 @@ def synthesize(hub: Hub, gemini_model: str, prompt: str, task: dict[str, Any]) -
             "prompt": synthesis_prompt,
             "request": {
                 "contents": [{"role": "user", "parts": [{"text": synthesis_prompt}]}],
-                "generationConfig": {"maxOutputTokens": 8192},
+                "generationConfig": generation_config,
             },
         },
         timeout=14 * 60,
@@ -401,6 +412,23 @@ def main() -> int:
     commands.add_parser("check", help="check Cloudflare, Gemini, Ollama, and the Qwen model")
     ask = commands.add_parser("ask", help="run Qwen and Gemini in parallel, then synthesize")
     ask.add_argument("prompt", nargs="+")
+    ask.add_argument(
+        "--gemini-model",
+        default=None,
+        help="Override the Hub's Gemini model for this ask, for example gemini-4-neon.",
+    )
+    ask.add_argument(
+        "--thinking-level",
+        choices=("low", "medium", "high", "xhigh"),
+        default="low",
+        help="Gemini 4 reasoning depth; low is the fast default, raise it for harder tasks.",
+    )
+    ask.add_argument(
+        "--max-output-tokens",
+        type=int,
+        default=None,
+        help="Optional per-call output limit; by default Gemini uses the model limit.",
+    )
     ask.add_argument("--timeout-minutes", type=int, default=60)
     args = parser.parse_args()
 
@@ -409,9 +437,12 @@ def main() -> int:
         if not token:
             raise BridgeError("A Cloudflare BRIDGE_TOKEN is required.")
         hub = Hub(args.hub, token)
-        gemini_model = check_setup(hub, args.ollama_model)
+        configured_gemini_model = check_setup(hub, args.ollama_model)
         if args.command == "check":
             return 0
+        gemini_model = args.gemini_model or configured_gemini_model
+        if args.gemini_model:
+            print(f"Gemini model override: {gemini_model}")
 
         prompt = " ".join(args.prompt).strip()
         if not prompt:
@@ -421,11 +452,14 @@ def main() -> int:
         if not 1 <= args.timeout_minutes <= 240:
             raise BridgeError("--timeout-minutes must be between 1 and 240.")
 
+        if args.max_output_tokens is not None and args.max_output_tokens < 1:
+            parser.error("--max-output-tokens must be a positive integer")
         task = submit_and_wait(
-            hub, prompt, gemini_model, args.timeout_minutes, args.ollama_model, args.num_ctx
+            hub, prompt, gemini_model, args.timeout_minutes, args.ollama_model, args.num_ctx,
+            args.thinking_level, args.max_output_tokens,
         )
         print("\nCombining the two answers with Gemini…")
-        final = synthesize(hub, gemini_model, prompt, task)
+        final = synthesize(hub, gemini_model, prompt, task, args.thinking_level, args.max_output_tokens)
         print("\n=== Final answer ===\n")
         print(final)
         return 0
@@ -436,3 +470,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
